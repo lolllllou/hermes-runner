@@ -3,3 +3,12 @@ model:
   default: gemini-flash-lite-latest
   provider: gemini
   base_url: https://generativelanguage.googleapis.com/v1beta
+
+# Free backup models on OpenRouter, tried in order when Gemini hits its limit or fails.
+fallback_providers:
+  - provider: openrouter
+    model: z-ai/glm-5.3:free
+  - provider: openrouter
+    model: nvidia/nemotron-3-ultra-550b-a55b:free
+  - provider: openrouter
+    model: google/gemma-4-31b-it:free
