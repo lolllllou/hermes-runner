@@ -1,0 +1,5 @@
+# Default model. Only written on first start; later /model changes are kept.
+model:
+  default: gemini-flash-lite-latest
+  provider: gemini
+  base_url: https://generativelanguage.googleapis.com/v1beta

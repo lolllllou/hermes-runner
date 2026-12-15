@@ -1,0 +1,88 @@
+name: Hermes Agent
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 * * * *'   # hourly backup in case the chain breaks
+
+concurrency:
+  group: hermes
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  gateway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    env:
+      RUN_MINUTES: '345'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore memory
+        uses: actions/cache/restore@v4
+        with:
+          path: state.enc
+          key: hermes-state-${{ github.run_id }}
+          restore-keys: hermes-state-
+
+      - name: Prepare Hermes home
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_ALLOWED_USERS: ${{ secrets.TELEGRAM_ALLOWED_USERS }}
+        run: |
+          set -e
+          mkdir -p data
+          PASS=$(printf '%s' "$TELEGRAM_BOT_TOKEN" | sha256sum | cut -d' ' -f1)
+          if [ -f state.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$PASS" -in state.enc | tar xz -C data && echo "memory restored" || echo "memory restore failed, starting fresh"
+          fi
+          [ -f data/config.yaml ] || cp config.yaml data/config.yaml
+          touch data/.env
+          grep -v -E '^(GEMINI_API_KEY|GOOGLE_API_KEY|TELEGRAM_BOT_TOKEN|TELEGRAM_ALLOWED_USERS)=' data/.env > data/.env.tmp || true
+          {
+            cat data/.env.tmp
+            echo "GEMINI_API_KEY=$GEMINI_API_KEY"
+            echo "TELEGRAM_BOT_TOKEN=$TELEGRAM_BOT_TOKEN"
+            echo "TELEGRAM_ALLOWED_USERS=$TELEGRAM_ALLOWED_USERS"
+          } > data/.env
+          rm -f data/.env.tmp state.enc
+          chmod -R a+rwX data
+
+      - name: Run gateway
+        run: |
+          docker pull -q nousresearch/hermes-agent
+          docker run -d --name hermes -v "$PWD/data:/opt/data" nousresearch/hermes-agent gateway run
+          end=$(( $(date +%s) + RUN_MINUTES*60 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            sleep 300
+            docker ps --filter name=hermes --format '{{.Status}}' | grep -q Up || { echo "container stopped"; docker logs --tail 80 hermes; break; }
+          done
+          docker logs --tail 40 hermes 2>&1 | grep -v -i -E 'token|key' || true
+          docker stop -t 60 hermes || true
+
+      - name: Pack memory
+        if: always()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          PASS=$(printf '%s' "$TELEGRAM_BOT_TOKEN" | sha256sum | cut -d' ' -f1)
+          sudo tar cz -C data --exclude=.env --exclude='logs' . | openssl enc -aes-256-cbc -pbkdf2 -salt -pass "pass:$PASS" -out state.enc
+          ls -la state.enc
+
+      - name: Save memory
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state.enc
+          key: hermes-state-${{ github.run_id }}
+
+      - name: Start the next run
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run hermes.yml --ref "${{ github.ref_name }}"
