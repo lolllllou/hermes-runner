@@ -1,0 +1,26 @@
+# Free OpenRouter models shown as their own provider in /model, because Hermes' curated
+# OpenRouter list only has the paid versions.
+providers:
+  openrouter-free:
+    name: OpenRouter Free
+    api: https://openrouter.ai/api/v1
+    api_key: "${OPENROUTER_API_KEY}"
+    key_env: OPENROUTER_API_KEY
+    discover_models: false
+    models:
+      - z-ai/glm-5.3:free
+      - nvidia/nemotron-3-ultra-550b-a55b:free
+      - nvidia/nemotron-3.5-super-vl:free
+      - google/gemma-4-31b-it:free
+
+# Short names: /model glm, /model nemotron, /model gemma
+model_aliases:
+  glm:
+    model: z-ai/glm-5.3:free
+    provider: openrouter
+  nemotron:
+    model: nvidia/nemotron-3-ultra-550b-a55b:free
+    provider: openrouter
+  gemma:
+    model: google/gemma-4-31b-it:free
+    provider: openrouter

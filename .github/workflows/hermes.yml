@@ -44,6 +44,21 @@ jobs:
           fi
           [ -f data/config.yaml ] || cp config.yaml data/config.yaml
           grep -q '^fallback_providers:' data/config.yaml || { echo; cat fallback.yaml; } >> data/config.yaml
+          python3 -c 'import yaml' 2>/dev/null || pip install -q pyyaml
+          python3 - <<'PY'
+          import yaml
+          cfg = yaml.safe_load(open("data/config.yaml")) or {}
+          extra = yaml.safe_load(open("models-extra.yaml"))
+          for key, val in extra.items():
+              cur = cfg.get(key)
+              if not isinstance(cur, dict):
+                  cur = {}
+              for name, entry in val.items():
+                  cur[name] = entry
+              cfg[key] = cur
+          yaml.safe_dump(cfg, open("data/config.yaml", "w"), allow_unicode=True, sort_keys=False)
+          print("free models added to config")
+          PY
           touch data/.env
           grep -v -E '^(GEMINI_API_KEY|GOOGLE_API_KEY|OPENROUTER_API_KEY|TELEGRAM_BOT_TOKEN|TELEGRAM_ALLOWED_USERS)=' data/.env > data/.env.tmp || true
           {
