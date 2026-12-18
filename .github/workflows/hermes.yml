@@ -111,6 +111,7 @@ jobs:
           push_status() {
             [ -n "$TAJNOX_REPO_TOKEN" ] && [ -d /tmp/tajnox-engine ] || return 0
             ( cd /tmp/tajnox-engine && git pull -q --rebase || true
+              sudo cp engine/settings.json "$GITHUB_WORKSPACE/data/tajnox/engine/settings.json" 2>/dev/null || true
               mkdir -p status
               sudo cat "$GITHUB_WORKSPACE/data/tajnox/engine/status.json" > status/status.json 2>/dev/null || true
               sudo tail -n 150 "$GITHUB_WORKSPACE/data/tajnox/engine/engine.log" 2>/dev/null | sed -E 's/(AIza|gsk_|sk-or-|cfut_|nvapi-)[0-9A-Za-z_-]+/[REDACTED]/g' > status/engine.log.tail || true
