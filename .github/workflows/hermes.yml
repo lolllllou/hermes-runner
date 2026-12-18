@@ -40,6 +40,7 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           TELEGRAM_ALLOWED_USERS: ${{ secrets.TELEGRAM_ALLOWED_USERS }}
+          TAJNOX_REPO_TOKEN: ${{ secrets.TAJNOX_REPO_TOKEN }}
         run: |
           set -e
           mkdir -p data
@@ -92,17 +93,39 @@ jobs:
             echo "TELEGRAM_ALLOWED_USERS=$TELEGRAM_ALLOWED_USERS"
           } > data/.env
           rm -f data/.env.tmp state.enc
+          # TAJNOX engine code from the private repo (code and settings only).
+          if [ -n "$TAJNOX_REPO_TOKEN" ]; then
+            git clone -q --depth 1 "https://x-access-token:${TAJNOX_REPO_TOKEN}@github.com/lolllllou/tajnox-engine.git" /tmp/tajnox-engine \
+              && mkdir -p data/tajnox/engine && cp /tmp/tajnox-engine/engine/* data/tajnox/engine/ && echo "tajnox engine code updated" \
+              || echo "tajnox engine code not updated"
+          fi
           chmod -R a+rwX data
 
       - name: Run gateway
+        env:
+          TAJNOX_REPO_TOKEN: ${{ secrets.TAJNOX_REPO_TOKEN }}
         run: |
           docker pull -q nousresearch/hermes-agent
           docker run -d --name hermes -v "$PWD/data:/opt/data" nousresearch/hermes-agent gateway run
-          end=$(( $(date +%s) + RUN_MINUTES*60 ))
+          start_engine() { [ -f data/tajnox/engine/start.sh ] && docker exec -d hermes sh /opt/data/tajnox/engine/start.sh || true; }
+          push_status() {
+            [ -n "$TAJNOX_REPO_TOKEN" ] && [ -d /tmp/tajnox-engine ] || return 0
+            ( cd /tmp/tajnox-engine && git pull -q --rebase || true
+              mkdir -p status
+              sudo cat "$GITHUB_WORKSPACE/data/tajnox/engine/status.json" > status/status.json 2>/dev/null || true
+              sudo tail -n 150 "$GITHUB_WORKSPACE/data/tajnox/engine/engine.log" 2>/dev/null | sed -E 's/(AIza|gsk_|sk-or-|cfut_|nvapi-)[0-9A-Za-z_-]+/[REDACTED]/g' > status/engine.log.tail || true
+              sudo tail -n 60 "$GITHUB_WORKSPACE/data/tajnox/engine/engine.out" 2>/dev/null | sed -E 's/(AIza|gsk_|sk-or-|cfut_|nvapi-)[0-9A-Za-z_-]+/[REDACTED]/g' > status/engine.out.tail || true
+              git add -A status && git -c user.name=lolllllou -c user.email=208225003+lolllllou@users.noreply.github.com commit -qm "status $(date -u +%H:%M)" && git push -q ) >/dev/null 2>&1 || true
+          }
+          sleep 90; start_engine
+          end=$(( $(date +%s) + RUN_MINUTES*60 )); n=0
           while [ "$(date +%s)" -lt "$end" ]; do
-            sleep 300
+            sleep 300; n=$((n+1))
             docker ps --filter name=hermes --format '{{.Status}}' | grep -q Up || { echo "container stopped"; docker logs --tail 80 hermes; break; }
+            start_engine >/dev/null
+            [ $((n % 6)) -eq 1 ] && push_status
           done
+          push_status
           docker logs --tail 40 hermes 2>&1 | grep -v -i -E 'token|key' || true
           docker stop -t 60 hermes || true
 
