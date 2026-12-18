@@ -136,7 +136,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
           PASS=$(printf '%s' "$TELEGRAM_BOT_TOKEN" | sha256sum | cut -d' ' -f1)
-          sudo tar cz -C data --exclude=.env --exclude='logs' . | openssl enc -aes-256-cbc -pbkdf2 -salt -pass "pass:$PASS" -out state.enc
+          sudo tar cz -C data --exclude=.env --exclude='logs' --exclude='./tajnox/engine/cache' . | openssl enc -aes-256-cbc -pbkdf2 -salt -pass "pass:$PASS" -out state.enc
           ls -la state.enc
 
       - name: Save memory
