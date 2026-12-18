@@ -1,24 +1,13 @@
 # Backup chain, tried top to bottom when the main model hits its limit or fails.
 # Both Hermes Gemini keys rotate first (credential pool); entries whose key is
 # missing are skipped automatically.
+# Large-context models first; Groq last (8k tokens/minute fits only short chats).
 fallback_providers:
-  - provider: gemini              # 1. Gemini Flash-Lite, highest free daily quota
+  - provider: gemini              # Gemini Flash-Lite, highest free daily quota
     model: gemini-flash-lite-latest
-  - provider: nvidia              # 2. NVIDIA NIM (when NVIDIA_API_KEY is set)
+  - provider: nvidia              # NVIDIA NIM (when NVIDIA_API_KEY is set)
     model: nvidia/nemotron-3-ultra-550b-a55b
-  - provider: custom              # 3. Groq GPT-OSS 120B, fast reasoning + code
-    model: openai/gpt-oss-120b
-    base_url: https://api.groq.com/openai/v1
-    key_env: GROQ_API_KEY
-  - provider: custom              # 4. Groq Qwen 3.8, separate daily quota
-    model: qwen/qwen3.8-27b
-    base_url: https://api.groq.com/openai/v1
-    key_env: GROQ_API_KEY
-  - provider: custom              # 5. Cloudflare Workers AI GPT-OSS 120B (10k neurons/day)
-    model: '@cf/openai/gpt-oss-120b'
-    base_url: https://api.cloudflare.com/client/v4/accounts/16251eb931edf8b5749f76e5ad89f217/ai/v1
-    key_env: CLOUDFLARE_API_TOKEN
-  - provider: custom              # 6. OpenRouter free models (~50 requests/day in total)
+  - provider: custom              # OpenRouter free models (~50 requests/day in total)
     model: z-ai/glm-5.3:free
     base_url: https://openrouter.ai/api/v1
     key_env: OPENROUTER_FREE_KEY
@@ -26,7 +15,19 @@ fallback_providers:
     model: nvidia/nemotron-3-ultra-550b-a55b:free
     base_url: https://openrouter.ai/api/v1
     key_env: OPENROUTER_FREE_KEY
+  - provider: custom              # Cloudflare Workers AI GPT-OSS 120B (10k neurons/day)
+    model: '@cf/openai/gpt-oss-120b'
+    base_url: https://api.cloudflare.com/client/v4/accounts/16251eb931edf8b5749f76e5ad89f217/ai/v1
+    key_env: CLOUDFLARE_API_TOKEN
   - provider: custom
     model: google/gemma-4-31b-it:free
     base_url: https://openrouter.ai/api/v1
     key_env: OPENROUTER_FREE_KEY
+  - provider: custom              # Groq GPT-OSS 120B, fast reasoning + code
+    model: openai/gpt-oss-120b
+    base_url: https://api.groq.com/openai/v1
+    key_env: GROQ_API_KEY
+  - provider: custom              # Groq Qwen 3.8, separate daily quota
+    model: qwen/qwen3.8-27b
+    base_url: https://api.groq.com/openai/v1
+    key_env: GROQ_API_KEY
