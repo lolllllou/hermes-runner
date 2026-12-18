@@ -36,6 +36,8 @@ jobs:
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           TELEGRAM_ALLOWED_USERS: ${{ secrets.TELEGRAM_ALLOWED_USERS }}
         run: |
           set -e
@@ -45,7 +47,6 @@ jobs:
             openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$PASS" -in state.enc | tar xz -C data && echo "memory restored" || echo "memory restore failed, starting fresh"
           fi
           [ -f data/config.yaml ] || cp config.yaml data/config.yaml
-          grep -q '^fallback_providers:' data/config.yaml || { echo; cat fallback.yaml; } >> data/config.yaml
           python3 -c 'import yaml' 2>/dev/null || pip install -q pyyaml
           python3 - <<'PY'
           import yaml
@@ -60,15 +61,23 @@ jobs:
               cfg[key] = cur
           yaml.safe_dump(cfg, open("data/config.yaml", "w"), allow_unicode=True, sort_keys=False)
           print("free models added to config")
+          import os
+          need = {"nvidia": "NVIDIA_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
+          fb = yaml.safe_load(open("fallback.yaml"))["fallback_providers"]
+          cfg["fallback_providers"] = [e for e in fb if os.environ.get(e.get("key_env") or need.get(e["provider"], ""), "x")]
+          yaml.safe_dump(cfg, open("data/config.yaml", "w"), allow_unicode=True, sort_keys=False)
+          print("fallback:", [e["model"] for e in cfg["fallback_providers"]])
           PY
           touch data/.env
-          grep -v -E '^(GEMINI_API_KEY|GEMINI_API_KEY_[0-9]+|GOOGLE_API_KEY|OPENROUTER_API_KEY|TELEGRAM_BOT_TOKEN|TELEGRAM_ALLOWED_USERS)=' data/.env > data/.env.tmp || true
+          grep -v -E '^(GEMINI_API_KEY|GEMINI_API_KEY_[0-9]+|GOOGLE_API_KEY|OPENROUTER_API_KEY|NVIDIA_API_KEY|GROQ_API_KEY|TELEGRAM_BOT_TOKEN|TELEGRAM_ALLOWED_USERS)=' data/.env > data/.env.tmp || true
           {
             cat data/.env.tmp
             echo "GEMINI_API_KEY=$GEMINI_API_KEY"
             [ -n "$GEMINI_API_KEY_2" ] && echo "GEMINI_API_KEY_2=$GEMINI_API_KEY_2"
             [ -n "$GEMINI_API_KEY_2" ] && [ -n "$GEMINI_API_KEY_3" ] && echo "GEMINI_API_KEY_3=$GEMINI_API_KEY_3"
             [ -n "$OPENROUTER_API_KEY" ] && echo "OPENROUTER_API_KEY=$OPENROUTER_API_KEY"
+            [ -n "$NVIDIA_API_KEY" ] && echo "NVIDIA_API_KEY=$NVIDIA_API_KEY"
+            [ -n "$GROQ_API_KEY" ] && echo "GROQ_API_KEY=$GROQ_API_KEY"
             echo "TELEGRAM_BOT_TOKEN=$TELEGRAM_BOT_TOKEN"
             echo "TELEGRAM_ALLOWED_USERS=$TELEGRAM_ALLOWED_USERS"
           } > data/.env

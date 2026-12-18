@@ -1,8 +1,15 @@
-# Free backup models on OpenRouter, tried in order when Gemini hits its limit or fails.
+# Backup models, tried in order when Gemini hits its limit or fails.
+# Entries whose key is missing are skipped by the workflow.
 fallback_providers:
-  - provider: openrouter
-    model: z-ai/glm-5.3:free
+  - provider: nvidia
+    model: nvidia/nemotron-3-ultra-550b-a55b
+  - provider: custom
+    model: openai/gpt-oss-120b
+    base_url: https://api.groq.com/openai/v1
+    key_env: GROQ_API_KEY
   - provider: openrouter
     model: nvidia/nemotron-3-ultra-550b-a55b:free
+  - provider: openrouter
+    model: z-ai/glm-5.3:free
   - provider: openrouter
     model: google/gemma-4-31b-it:free
