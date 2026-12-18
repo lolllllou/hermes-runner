@@ -1,6 +1,24 @@
 # Extra providers and short names merged into Hermes config on every start.
-# Shortcuts in Telegram: /model flash | lite | gptoss | qwen | glm | nemotron | gemma | cf | cfglm | nemo-nv
+# Shortcuts in Telegram: /model flash | g4 | lite | gptoss | qwen | glm | nemotron | gemma | cf | cfglm | nemo-nv
 providers:
+  gemini-free:
+    name: Gemini · Free
+    api: https://generativelanguage.googleapis.com/v1beta/openai
+    api_key: ${GEMINI_API_KEY}
+    key_env: GEMINI_API_KEY
+    discover_models: false
+    models:
+    - gemini-3.8-flash
+    - gemini-4-hydrogen
+    - gemini-3.7-flash
+    - gemini-3.6-flash
+    - gemini-3.5-flash
+    - gemini-3-flash-preview
+    - gemini-3.5-flash-lite
+    - gemini-3.1-flash-lite
+    - gemini-flash-lite-latest
+    - gemma-4-31b-it
+    - gemma-4-26b-a4b-it
   groq:
     name: Groq · Free
     api: https://api.groq.com/openai/v1
@@ -25,8 +43,8 @@ providers:
   openrouter-free:
     name: OpenRouter · Free
     api: https://openrouter.ai/api/v1
-    api_key: ${OPENROUTER_API_KEY}
-    key_env: OPENROUTER_API_KEY
+    api_key: ${OPENROUTER_FREE_KEY}
+    key_env: OPENROUTER_FREE_KEY
     discover_models: false
     models:
     - z-ai/glm-5.3:free
@@ -52,13 +70,19 @@ model_aliases:
     key_env: GROQ_API_KEY
   glm:
     model: z-ai/glm-5.3:free
-    provider: openrouter
+    provider: custom
+    base_url: https://openrouter.ai/api/v1
+    key_env: OPENROUTER_FREE_KEY
   nemotron:
     model: nvidia/nemotron-3-ultra-550b-a55b:free
-    provider: openrouter
+    provider: custom
+    base_url: https://openrouter.ai/api/v1
+    key_env: OPENROUTER_FREE_KEY
   gemma:
     model: google/gemma-4-31b-it:free
-    provider: openrouter
+    provider: custom
+    base_url: https://openrouter.ai/api/v1
+    key_env: OPENROUTER_FREE_KEY
   nemo-nv:
     model: nvidia/nemotron-3-ultra-550b-a55b
     provider: nvidia
@@ -72,3 +96,6 @@ model_aliases:
     provider: custom
     base_url: https://api.cloudflare.com/client/v4/accounts/16251eb931edf8b5749f76e5ad89f217/ai/v1
     key_env: CLOUDFLARE_API_TOKEN
+  g4:
+    model: gemini-4-hydrogen
+    provider: gemini

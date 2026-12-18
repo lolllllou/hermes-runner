@@ -18,9 +18,15 @@ fallback_providers:
     model: '@cf/openai/gpt-oss-120b'
     base_url: https://api.cloudflare.com/client/v4/accounts/16251eb931edf8b5749f76e5ad89f217/ai/v1
     key_env: CLOUDFLARE_API_TOKEN
-  - provider: openrouter          # 6. OpenRouter free models (~50 requests/day in total)
+  - provider: custom              # 6. OpenRouter free models (~50 requests/day in total)
     model: z-ai/glm-5.3:free
-  - provider: openrouter
+    base_url: https://openrouter.ai/api/v1
+    key_env: OPENROUTER_FREE_KEY
+  - provider: custom
     model: nvidia/nemotron-3-ultra-550b-a55b:free
-  - provider: openrouter
+    base_url: https://openrouter.ai/api/v1
+    key_env: OPENROUTER_FREE_KEY
+  - provider: custom
     model: google/gemma-4-31b-it:free
+    base_url: https://openrouter.ai/api/v1
+    key_env: OPENROUTER_FREE_KEY

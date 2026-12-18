@@ -71,20 +71,20 @@ jobs:
               cfg["model"] = {**(cfg.get("model") or {}), **base["model"]}
               open(marker, "w").write(SETTINGS_VERSION)
               print("main model set to", base["model"]["default"])
-          need = {"nvidia": "NVIDIA_API_KEY", "openrouter": "OPENROUTER_API_KEY", "gemini": "GEMINI_API_KEY"}
+          need = {"nvidia": "NVIDIA_API_KEY", "gemini": "GEMINI_API_KEY", "OPENROUTER_FREE_KEY": "OPENROUTER_API_KEY"}
           fb = yaml.safe_load(open("fallback.yaml"))["fallback_providers"]
-          cfg["fallback_providers"] = [e for e in fb if os.environ.get(e.get("key_env") or need.get(e["provider"], ""), "x")]
+          cfg["fallback_providers"] = [e for e in fb if os.environ.get(need.get(e.get("key_env"), e.get("key_env")) or need.get(e["provider"], ""), "x")]
           yaml.safe_dump(cfg, open("data/config.yaml", "w"), allow_unicode=True, sort_keys=False)
           print("fallback:", [e["model"] for e in cfg["fallback_providers"]])
           PY
           touch data/.env
-          grep -v -E '^(GEMINI_API_KEY|GEMINI_API_KEY_[0-9]+|GOOGLE_API_KEY|OPENROUTER_API_KEY|NVIDIA_API_KEY|GROQ_API_KEY|CLOUDFLARE_API_TOKEN|TELEGRAM_BOT_TOKEN|TELEGRAM_ALLOWED_USERS)=' data/.env > data/.env.tmp || true
+          grep -v -E '^(GEMINI_API_KEY|GEMINI_API_KEY_[0-9]+|GOOGLE_API_KEY|OPENROUTER_API_KEY|OPENROUTER_FREE_KEY|NVIDIA_API_KEY|GROQ_API_KEY|CLOUDFLARE_API_TOKEN|TELEGRAM_BOT_TOKEN|TELEGRAM_ALLOWED_USERS)=' data/.env > data/.env.tmp || true
           {
             cat data/.env.tmp
             echo "GEMINI_API_KEY=$GEMINI_API_KEY"
             [ -n "$GEMINI_API_KEY_2" ] && echo "GEMINI_API_KEY_2=$GEMINI_API_KEY_2"
             [ -n "$GEMINI_API_KEY_2" ] && [ -n "$GEMINI_API_KEY_3" ] && echo "GEMINI_API_KEY_3=$GEMINI_API_KEY_3"
-            [ -n "$OPENROUTER_API_KEY" ] && echo "OPENROUTER_API_KEY=$OPENROUTER_API_KEY"
+            [ -n "$OPENROUTER_API_KEY" ] && echo "OPENROUTER_FREE_KEY=$OPENROUTER_API_KEY"
             [ -n "$NVIDIA_API_KEY" ] && echo "NVIDIA_API_KEY=$NVIDIA_API_KEY"
             [ -n "$GROQ_API_KEY" ] && echo "GROQ_API_KEY=$GROQ_API_KEY"
             [ -n "$CLOUDFLARE_API_TOKEN" ] && echo "CLOUDFLARE_API_TOKEN=$CLOUDFLARE_API_TOKEN"
