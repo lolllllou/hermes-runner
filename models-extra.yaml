@@ -1,5 +1,5 @@
 # Extra providers and short names merged into Hermes config on every start.
-# Shortcuts in Telegram: /model flash | lite | gptoss | qwen | glm | nemotron | gemma | nemo-nv
+# Shortcuts in Telegram: /model flash | lite | gptoss | qwen | glm | nemotron | gemma | cf | cfglm | nemo-nv
 providers:
   groq:
     name: Groq · Free
@@ -11,6 +11,17 @@ providers:
     - openai/gpt-oss-120b
     - qwen/qwen3.8-27b
     - openai/gpt-oss-20b
+  cloudflare:
+    name: Cloudflare · Free
+    api: https://api.cloudflare.com/client/v4/accounts/16251eb931edf8b5749f76e5ad89f217/ai/v1
+    api_key: ${CLOUDFLARE_API_TOKEN}
+    key_env: CLOUDFLARE_API_TOKEN
+    discover_models: false
+    models:
+    - '@cf/openai/gpt-oss-120b'
+    - '@cf/zai-org/glm-4.7-flash'
+    - '@cf/qwen/qwen3.8-27b'
+    - '@cf/google/gemma-4-26b-a4b-it'
   openrouter-free:
     name: OpenRouter · Free
     api: https://openrouter.ai/api/v1
@@ -51,3 +62,13 @@ model_aliases:
   nemo-nv:
     model: nvidia/nemotron-3-ultra-550b-a55b
     provider: nvidia
+  cf:
+    model: '@cf/openai/gpt-oss-120b'
+    provider: custom
+    base_url: https://api.cloudflare.com/client/v4/accounts/16251eb931edf8b5749f76e5ad89f217/ai/v1
+    key_env: CLOUDFLARE_API_TOKEN
+  cfglm:
+    model: '@cf/zai-org/glm-4.7-flash'
+    provider: custom
+    base_url: https://api.cloudflare.com/client/v4/accounts/16251eb931edf8b5749f76e5ad89f217/ai/v1
+    key_env: CLOUDFLARE_API_TOKEN

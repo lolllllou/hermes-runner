@@ -38,6 +38,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           TELEGRAM_ALLOWED_USERS: ${{ secrets.TELEGRAM_ALLOWED_USERS }}
         run: |
           set -e
@@ -77,7 +78,7 @@ jobs:
           print("fallback:", [e["model"] for e in cfg["fallback_providers"]])
           PY
           touch data/.env
-          grep -v -E '^(GEMINI_API_KEY|GEMINI_API_KEY_[0-9]+|GOOGLE_API_KEY|OPENROUTER_API_KEY|NVIDIA_API_KEY|GROQ_API_KEY|TELEGRAM_BOT_TOKEN|TELEGRAM_ALLOWED_USERS)=' data/.env > data/.env.tmp || true
+          grep -v -E '^(GEMINI_API_KEY|GEMINI_API_KEY_[0-9]+|GOOGLE_API_KEY|OPENROUTER_API_KEY|NVIDIA_API_KEY|GROQ_API_KEY|CLOUDFLARE_API_TOKEN|TELEGRAM_BOT_TOKEN|TELEGRAM_ALLOWED_USERS)=' data/.env > data/.env.tmp || true
           {
             cat data/.env.tmp
             echo "GEMINI_API_KEY=$GEMINI_API_KEY"
@@ -86,6 +87,7 @@ jobs:
             [ -n "$OPENROUTER_API_KEY" ] && echo "OPENROUTER_API_KEY=$OPENROUTER_API_KEY"
             [ -n "$NVIDIA_API_KEY" ] && echo "NVIDIA_API_KEY=$NVIDIA_API_KEY"
             [ -n "$GROQ_API_KEY" ] && echo "GROQ_API_KEY=$GROQ_API_KEY"
+            [ -n "$CLOUDFLARE_API_TOKEN" ] && echo "CLOUDFLARE_API_TOKEN=$CLOUDFLARE_API_TOKEN"
             echo "TELEGRAM_BOT_TOKEN=$TELEGRAM_BOT_TOKEN"
             echo "TELEGRAM_ALLOWED_USERS=$TELEGRAM_ALLOWED_USERS"
           } > data/.env

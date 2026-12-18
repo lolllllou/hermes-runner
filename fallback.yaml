@@ -14,7 +14,11 @@ fallback_providers:
     model: qwen/qwen3.8-27b
     base_url: https://api.groq.com/openai/v1
     key_env: GROQ_API_KEY
-  - provider: openrouter          # 5. OpenRouter free models (~50 requests/day in total)
+  - provider: custom              # 5. Cloudflare Workers AI GPT-OSS 120B (10k neurons/day)
+    model: '@cf/openai/gpt-oss-120b'
+    base_url: https://api.cloudflare.com/client/v4/accounts/16251eb931edf8b5749f76e5ad89f217/ai/v1
+    key_env: CLOUDFLARE_API_TOKEN
+  - provider: openrouter          # 6. OpenRouter free models (~50 requests/day in total)
     model: z-ai/glm-5.3:free
   - provider: openrouter
     model: nvidia/nemotron-3-ultra-550b-a55b:free
