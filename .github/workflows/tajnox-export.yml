@@ -1,0 +1,59 @@
+name: TAJNOX export
+
+# Copies the TAJNOX project files from the last saved Hermes memory into the
+# private repo lolllllou/tajnox-engine (snapshot/ folder). Telegram session,
+# credentials, .env, keys and databases are never copied. Nothing is printed
+# to the public log except file names.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore memory (read-only)
+        uses: actions/cache/restore@v4
+        with:
+          path: state.enc
+          key: hermes-state-export-${{ github.run_id }}
+          restore-keys: hermes-state-
+
+      - name: Export project files
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TAJNOX_REPO_TOKEN: ${{ secrets.TAJNOX_REPO_TOKEN }}
+        run: |
+          set -e
+          mkdir -p data
+          PASS=$(printf '%s' "$TELEGRAM_BOT_TOKEN" | sha256sum | cut -d' ' -f1)
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$PASS" -in state.enc | tar xz -C data
+          git clone -q "https://x-access-token:${TAJNOX_REPO_TOKEN}@github.com/lolllllou/tajnox-engine.git" engine
+          rm -rf engine/snapshot && mkdir -p engine/snapshot
+          EXCL=(--exclude='*.session' --exclude='*.session-journal' --exclude='credentials*' --exclude='.env*'
+                --exclude='*.db' --exclude='*.db-*' --exclude='*.sqlite*' --exclude='.venv' --exclude='venv'
+                --exclude='__pycache__' --exclude='*.key' --exclude='*.pem' --exclude='*token*')
+          [ -d data/tajnox ] && rsync -a "${EXCL[@]}" data/tajnox/ engine/snapshot/tajnox/
+          for d in skills memories cron; do [ -d "data/$d" ] && rsync -a "${EXCL[@]}" "data/$d/" "engine/snapshot/$d/"; done
+          [ -f data/SOUL.md ] && cp data/SOUL.md engine/snapshot/
+          # Names and sizes only of everything else, so the layout is known.
+          (cd data && find . -path ./.env -prune -o -type f -printf '%s\t%p\n' | grep -v -E '\.env' | sort -k2) > engine/snapshot/FILE_LIST.tsv
+          # Python schema of databases (table definitions only, no rows).
+          for db in $(cd data && find . -name '*.db' -size -200M); do
+            echo "== $db" >> engine/snapshot/DB_SCHEMAS.sql
+            sqlite3 "data/$db" .schema >> engine/snapshot/DB_SCHEMAS.sql 2>/dev/null || true
+          done
+          # Safety net: redact anything that looks like a secret value.
+          PAT='AIza[0-9A-Za-z_-]{20,}|gsk_[0-9A-Za-z]{20,}|sk-or-[0-9A-Za-z-]{20,}|ghp_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,}|cfut_[0-9A-Za-z]{20,}|nvapi-[0-9A-Za-z_-]{20,}|[0-9]{8,10}:AA[0-9A-Za-z_-]{30,}|\b[0-9a-f]{32}\b|\+98[0-9]{10}'
+          grep -rlIE "$PAT" engine/snapshot | while read f; do sed -E -i "s/($PAT)/[REDACTED]/g" "$f"; echo "redacted: ${f#engine/}"; done || true
+          cd engine
+          git add -A
+          git -c user.name=lolllllou -c user.email=208225003+lolllllou@users.noreply.github.com commit -qm "Snapshot from Hermes memory $(date -u +%F_%H%M)" || echo "nothing new"
+          git push -q origin HEAD
+          echo "files exported:"; (cd snapshot && find . -type f | sort | head -300)
