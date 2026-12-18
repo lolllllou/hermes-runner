@@ -1,14 +1,6 @@
-# Default model. Only written on first start; later /model changes are kept.
+# Main model. Applied on first start and once per settings version (see hermes.yml);
+# /model changes made in Telegram are kept between those.
 model:
-  default: gemini-flash-lite-latest
+  default: gemini-3.8-flash
   provider: gemini
   base_url: https://generativelanguage.googleapis.com/v1beta
-
-# Free backup models on OpenRouter, tried in order when Gemini hits its limit or fails.
-fallback_providers:
-  - provider: openrouter
-    model: z-ai/glm-5.3:free
-  - provider: openrouter
-    model: nvidia/nemotron-3-ultra-550b-a55b:free
-  - provider: openrouter
-    model: google/gemma-4-31b-it:free

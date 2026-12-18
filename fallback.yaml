@@ -1,15 +1,22 @@
-# Backup models, tried in order when Gemini hits its limit or fails.
-# Entries whose key is missing are skipped by the workflow.
+# Backup chain, tried top to bottom when the main model hits its limit or fails.
+# Both Hermes Gemini keys rotate first (credential pool); entries whose key is
+# missing are skipped automatically.
 fallback_providers:
-  - provider: nvidia
+  - provider: gemini              # 1. Gemini Flash-Lite, highest free daily quota
+    model: gemini-flash-lite-latest
+  - provider: nvidia              # 2. NVIDIA NIM (when NVIDIA_API_KEY is set)
     model: nvidia/nemotron-3-ultra-550b-a55b
-  - provider: custom
+  - provider: custom              # 3. Groq GPT-OSS 120B, fast reasoning + code
     model: openai/gpt-oss-120b
     base_url: https://api.groq.com/openai/v1
     key_env: GROQ_API_KEY
+  - provider: custom              # 4. Groq Qwen 3.8, separate daily quota
+    model: qwen/qwen3.8-27b
+    base_url: https://api.groq.com/openai/v1
+    key_env: GROQ_API_KEY
+  - provider: openrouter          # 5. OpenRouter free models (~50 requests/day in total)
+    model: z-ai/glm-5.3:free
   - provider: openrouter
     model: nvidia/nemotron-3-ultra-550b-a55b:free
-  - provider: openrouter
-    model: z-ai/glm-5.3:free
   - provider: openrouter
     model: google/gemma-4-31b-it:free

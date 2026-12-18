@@ -1,8 +1,18 @@
-# Free OpenRouter models shown as their own provider in /model, because Hermes' curated
-# OpenRouter list only has the paid versions.
+# Extra providers and short names merged into Hermes config on every start.
+# Shortcuts in Telegram: /model flash | lite | gptoss | qwen | glm | nemotron | gemma | nemo-nv
 providers:
+  groq:
+    name: Groq · Free
+    api: https://api.groq.com/openai/v1
+    api_key: ${GROQ_API_KEY}
+    key_env: GROQ_API_KEY
+    discover_models: false
+    models:
+    - openai/gpt-oss-120b
+    - qwen/qwen3.8-27b
+    - openai/gpt-oss-20b
   openrouter-free:
-    name: OpenRouter Free
+    name: OpenRouter · Free
     api: https://openrouter.ai/api/v1
     api_key: ${OPENROUTER_API_KEY}
     key_env: OPENROUTER_API_KEY
@@ -12,16 +22,23 @@ providers:
     - nvidia/nemotron-3-ultra-550b-a55b:free
     - nvidia/nemotron-3.5-super-vl:free
     - google/gemma-4-31b-it:free
-  groq:
-    name: Groq
-    api: https://api.groq.com/openai/v1
-    api_key: ${GROQ_API_KEY}
-    key_env: GROQ_API_KEY
-    discover_models: false
-    models:
-    - openai/gpt-oss-120b
-    - qwen/qwen3.8-27b
 model_aliases:
+  flash:
+    model: gemini-3.8-flash
+    provider: gemini
+  lite:
+    model: gemini-flash-lite-latest
+    provider: gemini
+  gptoss:
+    model: openai/gpt-oss-120b
+    provider: custom
+    base_url: https://api.groq.com/openai/v1
+    key_env: GROQ_API_KEY
+  qwen:
+    model: qwen/qwen3.8-27b
+    provider: custom
+    base_url: https://api.groq.com/openai/v1
+    key_env: GROQ_API_KEY
   glm:
     model: z-ai/glm-5.3:free
     provider: openrouter
@@ -34,8 +51,3 @@ model_aliases:
   nemo-nv:
     model: nvidia/nemotron-3-ultra-550b-a55b
     provider: nvidia
-  gptoss:
-    model: openai/gpt-oss-120b
-    provider: custom
-    base_url: https://api.groq.com/openai/v1
-    key_env: GROQ_API_KEY

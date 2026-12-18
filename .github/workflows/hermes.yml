@@ -62,7 +62,15 @@ jobs:
           yaml.safe_dump(cfg, open("data/config.yaml", "w"), allow_unicode=True, sort_keys=False)
           print("free models added to config")
           import os
-          need = {"nvidia": "NVIDIA_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
+          # Apply the main model once per settings version, then respect /model changes.
+          SETTINGS_VERSION = "2"
+          marker = "data/.settings-version"
+          if (open(marker).read().strip() if os.path.exists(marker) else "") != SETTINGS_VERSION:
+              base = yaml.safe_load(open("config.yaml"))
+              cfg["model"] = {**(cfg.get("model") or {}), **base["model"]}
+              open(marker, "w").write(SETTINGS_VERSION)
+              print("main model set to", base["model"]["default"])
+          need = {"nvidia": "NVIDIA_API_KEY", "openrouter": "OPENROUTER_API_KEY", "gemini": "GEMINI_API_KEY"}
           fb = yaml.safe_load(open("fallback.yaml"))["fallback_providers"]
           cfg["fallback_providers"] = [e for e in fb if os.environ.get(e.get("key_env") or need.get(e["provider"], ""), "x")]
           yaml.safe_dump(cfg, open("data/config.yaml", "w"), allow_unicode=True, sort_keys=False)
