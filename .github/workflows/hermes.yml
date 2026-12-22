@@ -41,6 +41,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           TELEGRAM_ALLOWED_USERS: ${{ secrets.TELEGRAM_ALLOWED_USERS }}
           TAJNOX_REPO_TOKEN: ${{ secrets.TAJNOX_REPO_TOKEN }}
+          HERMES_BACKUP_TOKEN: ${{ secrets.HERMES_BACKUP_TOKEN }}
         run: |
           set -e
           mkdir -p data
@@ -93,6 +94,15 @@ jobs:
             echo "TELEGRAM_ALLOWED_USERS=$TELEGRAM_ALLOWED_USERS"
           } > data/.env
           rm -f data/.env.tmp state.enc
+          # Backup token rotation: swap any old classic token (ghp_...) Hermes stored for the
+          # new fine-grained Hermesbackup token. Prints only a count, never a value.
+          if [ -n "$HERMES_BACKUP_TOKEN" ]; then
+            n=0
+            for f in $(sudo grep -rlE 'ghp_[A-Za-z0-9]{36}' data --include='*.py' --include='*.sh' --include='*.json' --include='*.yaml' --include='.env' --include='config' 2>/dev/null); do
+              sudo sed -i -E "s/ghp_[A-Za-z0-9]{36}/${HERMES_BACKUP_TOKEN}/g" "$f"; n=$((n+1)); done
+            grep -q '^HERMES_BACKUP_TOKEN=' data/.env || echo "HERMES_BACKUP_TOKEN=$HERMES_BACKUP_TOKEN" >> data/.env
+            echo "backup token: replaced in $n file(s)"
+          fi
           # TAJNOX engine code from the private repo (code and settings only).
           if [ -n "$TAJNOX_REPO_TOKEN" ]; then
             git clone -q --depth 1 "https://x-access-token:${TAJNOX_REPO_TOKEN}@github.com/lolllllou/tajnox-engine.git" /tmp/tajnox-engine \
