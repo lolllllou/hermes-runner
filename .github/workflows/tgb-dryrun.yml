@@ -43,6 +43,14 @@ jobs:
           path: dr.enc
           key: tgdr-state-${{ github.run_id }}
           restore-keys: tgdr-state-
+      - name: Alert check
+        env:
+          TELEGRAM_ALLOWED_USERS: ${{ secrets.TELEGRAM_ALLOWED_USERS }}
+        run: |
+          C="$(printf %s "${TELEGRAM_ALLOWED_USERS%%,*}" | tr -d " \r\n")"
+          echo "alert chat id: ${#C} chars, numeric=$(printf '%s' "$C" | grep -qE '^-?[0-9]+$' && echo yes || echo no)"
+          R=$(curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${C}" --data-urlencode "text=🧪 آزمایشی | کپی‌تریدر (حالت آزمایشی) فعاله و کانال سیگنال رو زیر نظر داره. سفارش واقعی ثبت نمی‌شه.")
+          echo "alert result: $(printf '%s' "$R" | jq -c '{ok,error_code,description}')"
       - name: Run dry-run listener
         env:
           TGB_API_ID: ${{ secrets.TGB_API_ID }}
