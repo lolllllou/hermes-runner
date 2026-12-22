@@ -24,8 +24,7 @@ jobs:
         run: |
           t(){ S=$(date +%s%3N); R=$(jq -nc --arg m "$3" '{model:$m,temperature:0,max_tokens:256,response_format:{type:"json_object"},messages:[{role:"user",content:"Reply only JSON {\"action\":\"IGNORE\"} for this message: سلام"}]}' | curl -s -m 10 "$1/chat/completions" -H "Authorization: Bearer $2" -H 'Content-Type: application/json' -d @-); E=$(( $(date +%s%3N) - S )); echo "$3: ${E}ms $(printf '%s' "$R" | jq -c 'if type=="array" then .[0] else . end | {ok:(.choices[0].message.content!=null),out:.choices[0].message.content,err:.error.message}' 2>/dev/null || printf '%s' "$R" | head -c 300)"; }
           t https://api.groq.com/openai/v1 "$GROQ_API_KEY" openai/gpt-oss-120b
-          echo "gemini models: $(curl -s "https://generativelanguage.googleapis.com/v1beta/models?key=$GEMINI_API_KEY_2&pageSize=200" | jq -r '[.models[].name|select(test("flash"))]|join(",")')"
-          for m in gemini-2.5-flash-lite gemini-2.5-flash gemini-3-flash-preview gemini-flash-lite-latest; do t https://generativelanguage.googleapis.com/v1beta/openai "$GEMINI_API_KEY_2" $m; done
+          t https://generativelanguage.googleapis.com/v1beta/openai "$GEMINI_API_KEY_2" gemini-flash-lite-latest
   dryrun:
     runs-on: ubuntu-latest
     timeout-minutes: 355
@@ -72,7 +71,7 @@ jobs:
           export TELEGRAM_STRING_SESSION="$(cat sess/session.txt)"
           export TELEGRAM_API_ID="$TGB_API_ID" TELEGRAM_API_HASH="$TGB_API_HASH"
           export ALERT_BOT_TOKEN="$TELEGRAM_BOT_TOKEN" ALERT_CHAT_ID="$(printf %s "${TELEGRAM_ALLOWED_USERS%%,*}" | tr -d " \r\n")"
-          export LLM_ENABLED=true LLM_BASE_URL=https://api.groq.com/openai/v1 LLM_MODEL=openai/gpt-oss-120b LLM_API_KEY="$GROQ_API_KEY" LLM_FALLBACK_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai LLM_FALLBACK_MODEL=gemini-2.5-flash-lite LLM_FALLBACK_API_KEY="$GEMINI_API_KEY_2" LLM_TIMEOUT_SEC=4 LLM_MAX_TOKENS=1024
+          export LLM_ENABLED=true LLM_BASE_URL=https://api.groq.com/openai/v1 LLM_MODEL=openai/gpt-oss-120b LLM_API_KEY="$GROQ_API_KEY" LLM_FALLBACK_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai LLM_FALLBACK_MODEL=gemini-flash-lite-latest LLM_FALLBACK_API_KEY="$GEMINI_API_KEY_2" LLM_TIMEOUT_SEC=4 LLM_MAX_TOKENS=1024
           export ALERT_PREFIX="🧪 آزمایشی | " DRY_RUN=true
           cd ct
           N=$(cat state/decision-log.jsonl 2>/dev/null | wc -l)
