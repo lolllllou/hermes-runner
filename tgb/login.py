@@ -73,6 +73,10 @@ async def study():
         elif kind == "photo" and imgs < 80:
             r["file"] = await m.download_media(file=f"out/media/{m.id}"); imgs += 1
         rows.append(r)
+    ids = [int(i) for i in os.environ.get("TGB_IDS", "3,7,8,9,425,802").split(",") if i]
+    for m in await c.get_messages(ent, ids=ids):
+        if m: rows.append({"id": m.id, "date": m.date.isoformat(), "kind": "guide", "text": m.text or "", "pinned": True, "reply_to": None, "edit": None, "views": m.views, "fwd": False, "grouped": None,
+                           "file": (await m.download_media(file=f"out/media/g{m.id}")) if (m.voice or m.audio) else None})
     json.dump(rows, open("out/messages.json", "w"), ensure_ascii=False)
     print("study dump: messages", len(rows), "voices", voices, "photos", imgs)
     await c.disconnect()

@@ -7,6 +7,10 @@ on:
         description: send | signin | check
         required: true
         default: send
+      limit:
+        description: messages to read in study
+        required: false
+        default: '1500'
 
 permissions:
   contents: read
@@ -27,6 +31,7 @@ jobs:
       TGB_2FA: ${{ secrets.TGB_2FA }}
       TGB_CODE: ${{ secrets.TGB_CODE }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TGB_LIMIT: ${{ inputs.limit }}
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q telethon==1.42.0 || pip install -q telethon
