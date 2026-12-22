@@ -60,6 +60,7 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           TELEGRAM_ALLOWED_USERS: ${{ secrets.TELEGRAM_ALLOWED_USERS }}
+          TAJNOX_REPO_TOKEN: ${{ secrets.TAJNOX_REPO_TOKEN }}
         run: |
           set +e
           PASS=$(printf 'tgb:%s:%s' "$TELEGRAM_BOT_TOKEN" "$TGB_API_HASH" | sha256sum | cut -d' ' -f1)
@@ -83,8 +84,11 @@ jobs:
           fi
           echo "alert chat id: ${#ALERT_CHAT_ID} chars, numeric=$(printf '%s' "$ALERT_CHAT_ID" | grep -qE '^-?[0-9]+$' && echo yes || echo no)"
           # Channel content never reaches this public log: all output goes to an encrypted file.
+          REPORT_EVERY=1200 bash "$GITHUB_WORKSPACE/tgb/report_push.sh" "$PWD/state" > /tmp/report.log 2>&1 &
+          RP=$!
           PYTHONPATH=src timeout "${RUN_MINUTES}m" python3 -m toobit_copytrader --env-file dryrun.env >> state/run.log 2>&1
           rc=$?
+          kill $RP 2>/dev/null; cat /tmp/report.log | tail -3
           echo "listener exit code $rc (124 = planned restart)"
           M=$(cat state/decision-log.jsonl 2>/dev/null | wc -l)
           echo "decisions this run: $((M - N))"
