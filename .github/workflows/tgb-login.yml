@@ -17,7 +17,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: tgb-login
+  group: tgb-session   # one client per account-B session at a time
   cancel-in-progress: false
 
 jobs:

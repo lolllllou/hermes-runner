@@ -1,0 +1,88 @@
+name: Copytrader dry-run (listener B, no orders)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'   # backup in case the chain breaks
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: tgb-session   # shared with tgb-login: never two clients on session B
+  cancel-in-progress: false
+
+jobs:
+  dryrun:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      RUN_MINUTES: '340'
+      TGB_API_HASH: ${{ secrets.TGB_API_HASH }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch copytrader (private repo)
+        env:
+          TAJNOX_REPO_TOKEN: ${{ secrets.TAJNOX_REPO_TOKEN }}
+        run: |
+          git clone -q --depth 1 "https://x-access-token:${TAJNOX_REPO_TOKEN}@github.com/lolllllou/tajnox-engine.git" /tmp/te
+          cp -r /tmp/te/copytrader ct
+          pip install -q telethon==1.42.0 || pip install -q telethon
+          pip install -q -r ct/requirements.txt >/dev/null 2>&1 || true
+      - name: Restore session B
+        uses: actions/cache/restore@v4
+        with:
+          path: tgb.enc
+          key: tgb-state-${{ github.run_id }}
+          restore-keys: tgb-state-
+      - name: Restore dry-run state
+        uses: actions/cache/restore@v4
+        with:
+          path: dr.enc
+          key: tgdr-state-${{ github.run_id }}
+          restore-keys: tgdr-state-
+      - name: Run dry-run listener
+        env:
+          TGB_API_ID: ${{ secrets.TGB_API_ID }}
+          TELEGRAM_ALLOWED_USERS: ${{ secrets.TELEGRAM_ALLOWED_USERS }}
+        run: |
+          set +e
+          PASS=$(printf 'tgb:%s:%s' "$TELEGRAM_BOT_TOKEN" "$TGB_API_HASH" | sha256sum | cut -d' ' -f1)
+          mkdir -p sess ct/state
+          [ -f tgb.enc ] && openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$PASS" -in tgb.enc | tar xz -C sess
+          [ -f dr.enc ] && openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$PASS" -in dr.enc | tar xz -C ct/state
+          if [ ! -s sess/session.txt ]; then echo "no session B"; exit 1; fi
+          echo "::add-mask::$(cat sess/session.txt)"
+          export TELEGRAM_STRING_SESSION="$(cat sess/session.txt)"
+          export TELEGRAM_API_ID="$TGB_API_ID" TELEGRAM_API_HASH="$TGB_API_HASH"
+          export ALERT_BOT_TOKEN="$TELEGRAM_BOT_TOKEN" ALERT_CHAT_ID="${TELEGRAM_ALLOWED_USERS%%,*}"
+          export ALERT_PREFIX="🧪 آزمایشی | " DRY_RUN=true
+          cd ct
+          N=$(cat state/decision-log.jsonl 2>/dev/null | wc -l)
+          if [ ! -f state/started ]; then
+            MSG='🧪 حالت آزمایشی کپی‌تریدر روشن شد: کانال سیگنال زیر نظره و هیچ سفارشی ثبت نمی‌شه. تصمیم‌های ربات همین‌جا گزارش می‌شن.'
+            curl -s -o /dev/null "https://api.telegram.org/bot${ALERT_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${ALERT_CHAT_ID}" --data-urlencode "text=${MSG}"
+            touch state/started
+          fi
+          # Channel content never reaches this public log: all output goes to an encrypted file.
+          PYTHONPATH=src timeout "${RUN_MINUTES}m" python3 -m toobit_copytrader --env-file dryrun.env >> state/run.log 2>&1
+          rc=$?
+          echo "listener exit code $rc (124 = planned restart)"
+          M=$(cat state/decision-log.jsonl 2>/dev/null | wc -l)
+          echo "decisions this run: $((M - N))"
+          tail -c 2000000 state/run.log > state/run.tmp && mv state/run.tmp state/run.log
+          cd ..
+          tar cz -C ct/state . | openssl enc -aes-256-cbc -pbkdf2 -salt -pass "pass:$PASS" -out dr.enc
+      - name: Save dry-run state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: dr.enc
+          key: tgdr-state-${{ github.run_id }}
+      - name: Chain next run
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run tgb-dryrun.yml --ref "${{ github.ref_name }}"
