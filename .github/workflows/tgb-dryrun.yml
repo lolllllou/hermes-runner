@@ -76,12 +76,6 @@ jobs:
           export ALERT_PREFIX="🧪 آزمایشی | " DRY_RUN=true STARTUP_ALERT=false
           cd ct
           N=$(cat state/decision-log.jsonl 2>/dev/null | wc -l)
-          if [ ! -f state/started ]; then
-            MSG='🧪 حالت آزمایشی کپی‌تریدر روشن شد: کانال سیگنال زیر نظره و هیچ سفارشی ثبت نمی‌شه. تصمیم‌های ربات همین‌جا گزارش می‌شن.'
-            R=$(curl -s "https://api.telegram.org/bot${ALERT_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${ALERT_CHAT_ID}" --data-urlencode "text=${MSG}")
-            echo "start alert: $(printf '%s' "$R" | jq -c '{ok,error_code,description}')"
-            printf '%s' "$R" | jq -e .ok >/dev/null && touch state/started
-          fi
           echo "alert chat id: ${#ALERT_CHAT_ID} chars, numeric=$(printf '%s' "$ALERT_CHAT_ID" | grep -qE '^-?[0-9]+$' && echo yes || echo no)"
           # Channel content never reaches this public log: all output goes to an encrypted file.
           REPORT_EVERY=1200 bash "$GITHUB_WORKSPACE/tgb/report_push.sh" "$PWD/state" > /tmp/report.log 2>&1 &
