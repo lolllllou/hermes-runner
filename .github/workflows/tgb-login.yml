@@ -1,0 +1,50 @@
+name: Listener B login (read-only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: send | signin | check
+        required: true
+        default: send
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: tgb-login
+  cancel-in-progress: false
+
+jobs:
+  login:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TGB_API_ID: ${{ secrets.TGB_API_ID }}
+      TGB_API_HASH: ${{ secrets.TGB_API_HASH }}
+      TGB_PHONE: ${{ secrets.TGB_PHONE }}
+      TGB_2FA: ${{ secrets.TGB_2FA }}
+      TGB_CODE: ${{ secrets.TGB_CODE }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q telethon==1.42.0 || pip install -q telethon
+      - name: Restore state
+        uses: actions/cache/restore@v4
+        with:
+          path: tgb.enc
+          key: tgb-state-${{ github.run_id }}
+          restore-keys: tgb-state-
+      - name: Run step
+        run: |
+          set -e
+          PASS=$(printf 'tgb:%s:%s' "$TELEGRAM_BOT_TOKEN" "$TGB_API_HASH" | sha256sum | cut -d' ' -f1)
+          if [ -f tgb.enc ]; then openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$PASS" -in tgb.enc | tar xz -C tgb || true; fi
+          python3 tgb/login.py "${{ inputs.step }}"
+          tar cz -C tgb $(cd tgb && ls pending.json session.txt 2>/dev/null) | openssl enc -aes-256-cbc -pbkdf2 -salt -pass "pass:$PASS" -out tgb.enc
+      - name: Save state
+        uses: actions/cache/save@v4
+        with:
+          path: tgb.enc
+          key: tgb-state-${{ github.run_id }}
