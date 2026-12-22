@@ -14,6 +14,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  llmcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: LLM check
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+        run: |
+          t(){ S=$(date +%s%3N); R=$(jq -nc --arg m "$3" '{model:$m,temperature:0,max_tokens:256,response_format:{type:"json_object"},messages:[{role:"user",content:"Reply only JSON {\"action\":\"IGNORE\"} for this message: سلام"}]}' | curl -s -m 10 "$1/chat/completions" -H "Authorization: Bearer $2" -H 'Content-Type: application/json' -d @-); E=$(( $(date +%s%3N) - S )); echo "$3: ${E}ms $(printf '%s' "$R" | jq -c '{ok:(.choices[0].message.content!=null),err:(.error.message? // .[0].error.message?)}' 2>/dev/null | cut -c1-200)"; }
+          t https://api.groq.com/openai/v1 "$GROQ_API_KEY" llama-3.3-70b-versatile
+          t https://generativelanguage.googleapis.com/v1beta/openai "$GEMINI_API_KEY_2" gemini-2.5-flash-lite
   dryrun:
     runs-on: ubuntu-latest
     timeout-minutes: 355
@@ -43,17 +54,11 @@ jobs:
           path: dr.enc
           key: tgdr-state-${{ github.run_id }}
           restore-keys: tgdr-state-
-      - name: Alert check
-        env:
-          TELEGRAM_ALLOWED_USERS: ${{ secrets.TELEGRAM_ALLOWED_USERS }}
-        run: |
-          C="$(printf %s "${TELEGRAM_ALLOWED_USERS%%,*}" | tr -d " \r\n")"
-          echo "alert chat id: ${#C} chars, numeric=$(printf '%s' "$C" | grep -qE '^-?[0-9]+$' && echo yes || echo no)"
-          R=$(curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${C}" --data-urlencode "text=🧪 آزمایشی | کپی‌تریدر (حالت آزمایشی) فعاله و کانال سیگنال رو زیر نظر داره. سفارش واقعی ثبت نمی‌شه.")
-          echo "alert result: $(printf '%s' "$R" | jq -c '{ok,error_code,description}')"
       - name: Run dry-run listener
         env:
           TGB_API_ID: ${{ secrets.TGB_API_ID }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           TELEGRAM_ALLOWED_USERS: ${{ secrets.TELEGRAM_ALLOWED_USERS }}
         run: |
           set +e
@@ -66,6 +71,7 @@ jobs:
           export TELEGRAM_STRING_SESSION="$(cat sess/session.txt)"
           export TELEGRAM_API_ID="$TGB_API_ID" TELEGRAM_API_HASH="$TGB_API_HASH"
           export ALERT_BOT_TOKEN="$TELEGRAM_BOT_TOKEN" ALERT_CHAT_ID="$(printf %s "${TELEGRAM_ALLOWED_USERS%%,*}" | tr -d " \r\n")"
+          export LLM_ENABLED=true LLM_BASE_URL=https://api.groq.com/openai/v1 LLM_MODEL=llama-3.3-70b-versatile LLM_API_KEY="$GROQ_API_KEY" LLM_FALLBACK_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai LLM_FALLBACK_MODEL=gemini-2.5-flash-lite LLM_FALLBACK_API_KEY="$GEMINI_API_KEY_2" LLM_TIMEOUT_SEC=4
           export ALERT_PREFIX="🧪 آزمایشی | " DRY_RUN=true
           cd ct
           N=$(cat state/decision-log.jsonl 2>/dev/null | wc -l)
