@@ -1,0 +1,23 @@
+name: Toobit read-only probe (no orders)
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe (output encrypted, never printed)
+        env:
+          TAJNOX_REPO_TOKEN: ${{ secrets.TAJNOX_REPO_TOKEN }}
+          TOOBIT_API_KEY: ${{ secrets.TOOBIT_API_KEY }}
+          TOOBIT_API_SECRET: ${{ secrets.TOOBIT_API_SECRET }}
+        run: |
+          git clone -q --depth 1 "https://x-access-token:${TAJNOX_REPO_TOKEN}@github.com/lolllllou/tajnox-engine.git" /tmp/te
+          pip install -q -r /tmp/te/copytrader/requirements.txt >/dev/null 2>&1 || true
+          python3 /tmp/te/copytrader/tools/exchange_probe.py > /tmp/probe.json 2>/tmp/probe.err; echo "probe exit $?"
+          echo "keys present: $([ -n "$TOOBIT_API_KEY" ] && echo yes || echo no)"
+          K=$(openssl rand -hex 32); W=$(mktemp -d)
+          tar cz -C /tmp probe.json probe.err | openssl enc -aes-256-cbc -pbkdf2 -salt -pass "pass:$K" -out $W/r.bin
+          printf '%s' "$K" | openssl pkeyutl -encrypt -pubin -inkey tgb/study_pub.pem -out $W/r.key
+          cd $W && git init -q && git add -A && git -c user.name=probe -c user.email=probe@users.noreply.github.com commit -qm probe && git push -qf "https://x-access-token:${TAJNOX_REPO_TOKEN}@github.com/lolllllou/tajnox-engine.git" HEAD:refs/heads/exchange-probe && echo pushed
