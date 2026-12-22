@@ -22,8 +22,9 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
         run: |
-          t(){ S=$(date +%s%3N); R=$(jq -nc --arg m "$3" '{model:$m,temperature:0,max_tokens:256,response_format:{type:"json_object"},messages:[{role:"user",content:"Reply only JSON {\"action\":\"IGNORE\"} for this message: سلام"}]}' | curl -s -m 10 "$1/chat/completions" -H "Authorization: Bearer $2" -H 'Content-Type: application/json' -d @-); E=$(( $(date +%s%3N) - S )); echo "$3: ${E}ms $(printf '%s' "$R" | jq -c '{ok:(.choices[0].message.content!=null),err:(.error.message? // .[0].error.message?)}' 2>/dev/null | cut -c1-200)"; }
-          t https://api.groq.com/openai/v1 "$GROQ_API_KEY" llama-3.3-70b-versatile
+          t(){ S=$(date +%s%3N); R=$(jq -nc --arg m "$3" '{model:$m,temperature:0,max_tokens:256,response_format:{type:"json_object"},messages:[{role:"user",content:"Reply only JSON {\"action\":\"IGNORE\"} for this message: سلام"}]}' | curl -s -m 10 "$1/chat/completions" -H "Authorization: Bearer $2" -H 'Content-Type: application/json' -d @-); E=$(( $(date +%s%3N) - S )); echo "$3: ${E}ms $(printf '%s' "$R" | jq -c '{ok:(.choices[0].message.content!=null),err:(.error.message? // .[0].error.message?)}' 2>/dev/null || printf '%s' "$R" | head -c 300)"; }
+          echo "groq models: $(curl -s https://api.groq.com/openai/v1/models -H "Authorization: Bearer $GROQ_API_KEY" | jq -r '[.data[].id]|join(",")')"
+          for m in llama-3.1-8b-instant openai/gpt-oss-20b openai/gpt-oss-120b meta-llama/llama-4-scout-17b-16e-instruct; do t https://api.groq.com/openai/v1 "$GROQ_API_KEY" $m; done
           t https://generativelanguage.googleapis.com/v1beta/openai "$GEMINI_API_KEY_2" gemini-2.5-flash-lite
   dryrun:
     runs-on: ubuntu-latest
