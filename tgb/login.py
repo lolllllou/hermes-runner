@@ -41,19 +41,40 @@ async def check():
     await c.disconnect()
 
 async def report(c):
-    found = False
+    # public repo logs: print only counts, never channel content
     async for d in c.iter_dialogs():
         if d.is_channel and CHANNEL_HINT.lower() in (d.name or "").lower():
-            found = True
-            print("channel:", d.name, "| id:", d.id)
-            n = 0
-            async for m in c.iter_messages(d.entity, limit=5):
-                n += 1
-                print("--- recent", m.date.isoformat(), (m.text or "")[:400].replace("\n", " / "))
-            pins = await c.get_messages(d.entity, ids=None, limit=5, filter=__import__("telethon").tl.types.InputMessagesFilterPinned())
-            for m in pins:
-                print("--- pinned", m.date.isoformat(), (m.text or "")[:800].replace("\n", " / "))
-    if not found:
-        print("signal channel NOT found in dialogs")
+            print("signal channel found, id:", d.id)
+            return
+    print("signal channel NOT found in dialogs")
 
-asyncio.run({"send": send, "signin": signin, "check": check}[STEP]())
+async def study():
+    import os, json
+    from telethon.tl.types import InputMessagesFilterPinned
+    c = TelegramClient(StringSession(open(SESSION_OUT).read()), API_ID, API_HASH)
+    await c.connect()
+    assert await c.is_user_authorized()
+    ent = await c.get_entity(int(os.environ.get("TGB_CHANNEL", "-1002570267285")))
+    os.makedirs("out/media", exist_ok=True)
+    rows, voices, imgs = [], 0, 0
+    pinned = {m.id for m in await c.get_messages(ent, limit=50, filter=InputMessagesFilterPinned())}
+    async for m in c.iter_messages(ent, limit=int(os.environ.get("TGB_LIMIT", "1500"))):
+        kind = "text"
+        if m.voice: kind = "voice"
+        elif m.audio: kind = "audio"
+        elif m.video or m.video_note: kind = "video"
+        elif m.photo: kind = "photo"
+        elif m.document: kind = "document"
+        r = {"id": m.id, "date": m.date.isoformat(), "kind": kind, "text": m.text or "", "pinned": m.id in pinned,
+             "reply_to": m.reply_to_msg_id, "edit": m.edit_date.isoformat() if m.edit_date else None,
+             "views": m.views, "fwd": bool(m.fwd_from), "grouped": m.grouped_id}
+        if kind in ("voice", "audio") and voices < 60 and (m.file.size or 0) < 15_000_000:
+            r["file"] = await m.download_media(file=f"out/media/{m.id}"); voices += 1
+        elif kind == "photo" and imgs < 80:
+            r["file"] = await m.download_media(file=f"out/media/{m.id}"); imgs += 1
+        rows.append(r)
+    json.dump(rows, open("out/messages.json", "w"), ensure_ascii=False)
+    print("study dump: messages", len(rows), "voices", voices, "photos", imgs)
+    await c.disconnect()
+
+asyncio.run({"send": send, "signin": signin, "check": check, "study": study}[STEP]())

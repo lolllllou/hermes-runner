@@ -19,7 +19,7 @@ concurrency:
 jobs:
   login:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     env:
       TGB_API_ID: ${{ secrets.TGB_API_ID }}
       TGB_API_HASH: ${{ secrets.TGB_API_HASH }}
@@ -43,6 +43,21 @@ jobs:
           if [ -f tgb.enc ]; then openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$PASS" -in tgb.enc | tar xz -C tgb || true; fi
           python3 tgb/login.py "${{ inputs.step }}"
           tar cz -C tgb $(cd tgb && ls pending.json session.txt 2>/dev/null) | openssl enc -aes-256-cbc -pbkdf2 -salt -pass "pass:$PASS" -out tgb.enc
+          if [ -d out ]; then
+            K=$(openssl rand -hex 32)
+            tar cz out | openssl enc -aes-256-cbc -pbkdf2 -salt -pass "pass:$K" -out study.bin
+            printf '%s' "$K" | openssl pkeyutl -encrypt -pubin -inkey tgb/study_pub.pem -out study.key
+            rm -rf out
+          fi
+      - name: Upload encrypted study dump
+        if: ${{ inputs.step == 'study' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: study-enc
+          path: |
+            study.bin
+            study.key
+          retention-days: 2
       - name: Save state
         uses: actions/cache/save@v4
         with:
