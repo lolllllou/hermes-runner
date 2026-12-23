@@ -67,6 +67,20 @@ jobs:
           mkdir -p sess ct/state
           [ -f tgb.enc ] && openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$PASS" -in tgb.enc | tar xz -C sess
           [ -f dr.enc ] && openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$PASS" -in dr.enc | tar xz -C ct/state
+          # One-time state hand-over (restart without losing state): a seed the
+          # operator built from the newest encrypted report, kept on the PRIVATE
+          # branch dryrun-seed of tajnox-engine. Applied once per seed id.
+          if git clone -q --depth 1 -b dryrun-seed "https://x-access-token:${TAJNOX_REPO_TOKEN}@github.com/lolllllou/tajnox-engine.git" /tmp/seed >/dev/null 2>&1 \
+              && [ -s /tmp/seed/seed.tgz ] && [ -s /tmp/seed/seed.id ]; then
+            SID=$(head -c 64 /tmp/seed/seed.id | tr -cd 'a-f0-9')
+            if [ "$(cat ct/state/seed.id 2>/dev/null)" != "$SID" ]; then
+              rm -rf ct/state && mkdir -p ct/state && tar xzf /tmp/seed/seed.tgz -C ct/state \
+                && echo "$SID" > ct/state/seed.id && echo "seed state applied: $SID"
+            else
+              echo "seed $SID already applied earlier; using cached state"
+            fi
+          fi
+          rm -rf /tmp/seed
           if [ ! -s sess/session.txt ]; then echo "no session B"; exit 1; fi
           echo "::add-mask::$(cat sess/session.txt)"
           export TELEGRAM_STRING_SESSION="$(cat sess/session.txt)"
@@ -80,9 +94,15 @@ jobs:
           # Channel content never reaches this public log: all output goes to an encrypted file.
           REPORT_EVERY=1200 bash "$GITHUB_WORKSPACE/tgb/report_push.sh" "$PWD/state" > /tmp/report.log 2>&1 &
           RP=$!
+          # Rolling encrypted state snapshot every 60 s: a cancelled run (manual
+          # restart) still saves state no older than a minute via the always()
+          # cache-save step below.
+          PASS="$PASS" STATE="$PWD/state" OUT="$GITHUB_WORKSPACE/dr.enc" bash "$GITHUB_WORKSPACE/tgb/state_snapshot.sh" > /tmp/snap.log 2>&1 &
+          SP=$!
           PYTHONPATH=src timeout "${RUN_MINUTES}m" python3 -m toobit_copytrader --env-file dryrun.env >> state/run.log 2>&1
           rc=$?
           kill $RP 2>/dev/null; cat /tmp/report.log | tail -3
+          touch /tmp/snap.stop; wait $SP 2>/dev/null; tail -2 /tmp/snap.log
           echo "listener exit code $rc (124 = planned restart)"
           M=$(cat state/decision-log.jsonl 2>/dev/null | wc -l)
           echo "decisions this run: $((M - N))"
@@ -96,7 +116,9 @@ jobs:
           path: dr.enc
           key: tgdr-state-${{ github.run_id }}
       - name: Chain next run
-        if: always()
+        # Not after a manual cancel: whoever restarts dispatches exactly one run
+        # (the hourly watchdog covers anything else).
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run tgb-dryrun.yml --ref "${{ github.ref_name }}"
