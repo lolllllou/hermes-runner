@@ -87,7 +87,7 @@ jobs:
           export TELEGRAM_API_ID="$TGB_API_ID" TELEGRAM_API_HASH="$TGB_API_HASH"
           export ALERT_BOT_TOKEN="$TELEGRAM_BOT_TOKEN" ALERT_CHAT_ID="$(printf %s "${TELEGRAM_ALLOWED_USERS%%,*}" | tr -d " \r\n")"
           export LLM_ENABLED=true LLM_BASE_URL=https://api.groq.com/openai/v1 LLM_MODEL=openai/gpt-oss-120b LLM_API_KEY="$GROQ_API_KEY" LLM_FALLBACK_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai LLM_FALLBACK_MODEL=gemini-flash-lite-latest LLM_FALLBACK_API_KEY="$GEMINI_API_KEY_2" LLM_TIMEOUT_SEC=4 LLM_MAX_TOKENS=1024
-          export ALERT_PREFIX="🧪 آزمایشی | " DRY_RUN=true STARTUP_ALERT=false
+          export VISION_ENABLED=true ALERT_PREFIX="🧪 آزمایشی | " DRY_RUN=true STARTUP_ALERT=false
           cd ct
           N=$(cat state/decision-log.jsonl 2>/dev/null | wc -l)
           echo "alert chat id: ${#ALERT_CHAT_ID} chars, numeric=$(printf '%s' "$ALERT_CHAT_ID" | grep -qE '^-?[0-9]+$' && echo yes || echo no)"
