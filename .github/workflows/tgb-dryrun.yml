@@ -68,7 +68,7 @@ jobs:
           [ -f tgb.enc ] && openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$PASS" -in tgb.enc | tar xz -C sess
           [ -f dr.enc ] && openssl enc -d -aes-256-cbc -pbkdf2 -pass "pass:$PASS" -in dr.enc | tar xz -C ct/state
           # One-time state hand-over (restart without losing state): a seed the
-          # operator built from the newest encrypted report, kept on the PRIVATE
+          # operator built from the newest report, kept on the PRIVATE
           # branch dryrun-seed of tajnox-engine. Applied once per seed id.
           if git clone -q --depth 1 -b dryrun-seed "https://x-access-token:${TAJNOX_REPO_TOKEN}@github.com/lolllllou/tajnox-engine.git" /tmp/seed >/dev/null 2>&1 \
               && [ -s /tmp/seed/seed.tgz ] && [ -s /tmp/seed/seed.id ]; then
@@ -91,8 +91,10 @@ jobs:
           cd ct
           N=$(cat state/decision-log.jsonl 2>/dev/null | wc -l)
           echo "alert chat id: ${#ALERT_CHAT_ID} chars, numeric=$(printf '%s' "$ALERT_CHAT_ID" | grep -qE '^-?[0-9]+$' && echo yes || echo no)"
-          # Channel content never reaches this public log: all output goes to an encrypted file.
-          REPORT_EVERY=1200 bash "$GITHUB_WORKSPACE/tgb/report_push.sh" "$PWD/state" > /tmp/report.log 2>&1 &
+          # Channel content never reaches this PUBLIC log. Readable (unencrypted,
+          # secret/phone-scrubbed) reports go every 20 min to the PRIVATE repo
+          # tajnox-engine, branch dryrun-reports-plain (runs/<run id>/ + latest/REPORT_FA.md).
+          REPORT_EVERY=1200 bash "$GITHUB_WORKSPACE/tgb/report_plain.sh" "$PWD/state" > /tmp/report.log 2>&1 &
           RP=$!
           # Rolling encrypted state snapshot every 60 s: a cancelled run (manual
           # restart) still saves state no older than a minute via the always()
@@ -101,7 +103,9 @@ jobs:
           SP=$!
           PYTHONPATH=src timeout "${RUN_MINUTES}m" python3 -m toobit_copytrader --env-file dryrun.env >> state/run.log 2>&1
           rc=$?
-          kill $RP 2>/dev/null; cat /tmp/report.log | tail -3
+          kill $RP 2>/dev/null
+          ONCE=1 timeout 180 bash "$GITHUB_WORKSPACE/tgb/report_plain.sh" "$PWD/state" >> /tmp/report.log 2>&1
+          cat /tmp/report.log | tail -3
           touch /tmp/snap.stop; wait $SP 2>/dev/null; tail -2 /tmp/snap.log
           echo "listener exit code $rc (124 = planned restart)"
           M=$(cat state/decision-log.jsonl 2>/dev/null | wc -l)
