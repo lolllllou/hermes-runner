@@ -131,13 +131,19 @@ jobs:
               sudo cat "$GITHUB_WORKSPACE/data/tajnox/engine/status.json" > status/status.json 2>/dev/null || true
               sudo tail -n 150 "$GITHUB_WORKSPACE/data/tajnox/engine/engine.log" 2>/dev/null | sed -E 's/(AIza|gsk_|sk-or-|cfut_|nvapi-)[0-9A-Za-z_-]+/[REDACTED]/g' > status/engine.log.tail || true
               sudo tail -n 60 "$GITHUB_WORKSPACE/data/tajnox/engine/engine.out" 2>/dev/null | sed -E 's/(AIza|gsk_|sk-or-|cfut_|nvapi-)[0-9A-Za-z_-]+/[REDACTED]/g' > status/engine.out.tail || true
-              docker exec hermes sh -c 'pgrep -fc tajnox_engine.py' > status/engine_procs.txt 2>/dev/null || echo 0 > status/engine_procs.txt
+              docker exec hermes sh -c 'ps -eo args | grep -c "^python3 tajnox_engine.py"' > status/engine_procs.txt 2>/dev/null || echo 0 > status/engine_procs.txt
+              { echo "session_file: $(sudo test -f "$GITHUB_WORKSPACE/data/telegram/hermes_user.session" && echo present || echo missing)"
+                echo "engine_dir_files: $(sudo ls "$GITHUB_WORKSPACE/data/tajnox/engine" 2>/dev/null | grep -c .)"
+                echo "start_sh_output: $(docker exec hermes sh /opt/data/tajnox/engine/start.sh 2>&1 | tail -n 3 | tr '\n' ' ' | sed -E 's/(AIza|gsk_|sk-or-|cfut_|nvapi-|ghp_)[0-9A-Za-z_-]+/[REDACTED]/g')"
+                echo "telethon: $(docker exec hermes sh -c 'cd /opt/data/tajnox/engine && python3 -c "import telethon; print(telethon.__version__)"' 2>&1 | tail -n 1)"
+                echo "engine_log_mtime: $(sudo stat -c %y "$GITHUB_WORKSPACE/data/tajnox/engine/engine.log" 2>/dev/null)"
+              } > status/diag.txt
               date -u +%FT%TZ > status/pushed_at.txt
               git add -A status
               git -c user.name=lolllllou -c user.email=208225003+lolllllou@users.noreply.github.com commit -qm "status $(date -u +%H:%M)" >/dev/null 2>&1
               ok=1; for t in 1 2 3; do git push -q >/dev/null 2>&1 && { ok=0; break; }
                 git pull -q --rebase >/dev/null 2>&1 || git fetch -q --depth 1 >/dev/null 2>&1; sleep 3; done
-              echo "status push: $([ $ok -eq 0 ] && echo ok || echo failed); engine processes: $(cat status/engine_procs.txt)" )
+              echo "status push: $([ $ok -eq 0 ] && echo ok || echo failed); engine processes: $(cat status/engine_procs.txt); $(grep -E '^(session_file|telethon)' status/diag.txt | tr '\n' ' ')" )
           }
           sleep 90; start_engine
           end=$(( $(date +%s) + RUN_MINUTES*60 )); n=0
