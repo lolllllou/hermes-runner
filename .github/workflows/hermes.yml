@@ -119,14 +119,25 @@ jobs:
           docker run -d --name hermes -v "$PWD/data:/opt/data" nousresearch/hermes-agent gateway run
           start_engine() { [ -f data/tajnox/engine/start.sh ] && docker exec -d hermes sh /opt/data/tajnox/engine/start.sh || true; }
           push_status() {
-            [ -n "$TAJNOX_REPO_TOKEN" ] && [ -d /tmp/tajnox-engine ] || return 0
-            ( cd /tmp/tajnox-engine && git pull -q --rebase || true
+            [ -n "$TAJNOX_REPO_TOKEN" ] || return 0
+            # Fresh clone every time (the old shallow clone + pull --rebase
+            # failed silently since 2026-12-19). Public log: result only.
+            sudo rm -rf /tmp/tajnox-status
+            if ! git clone -q --depth 1 "https://x-access-token:${TAJNOX_REPO_TOKEN}@github.com/lolllllou/tajnox-engine.git" /tmp/tajnox-status >/dev/null 2>&1; then
+              echo "status push: clone failed"; return 0; fi
+            ( cd /tmp/tajnox-status
               sudo cp engine/settings.json "$GITHUB_WORKSPACE/data/tajnox/engine/settings.json" 2>/dev/null || true
               mkdir -p status
               sudo cat "$GITHUB_WORKSPACE/data/tajnox/engine/status.json" > status/status.json 2>/dev/null || true
               sudo tail -n 150 "$GITHUB_WORKSPACE/data/tajnox/engine/engine.log" 2>/dev/null | sed -E 's/(AIza|gsk_|sk-or-|cfut_|nvapi-)[0-9A-Za-z_-]+/[REDACTED]/g' > status/engine.log.tail || true
               sudo tail -n 60 "$GITHUB_WORKSPACE/data/tajnox/engine/engine.out" 2>/dev/null | sed -E 's/(AIza|gsk_|sk-or-|cfut_|nvapi-)[0-9A-Za-z_-]+/[REDACTED]/g' > status/engine.out.tail || true
-              git add -A status && git -c user.name=lolllllou -c user.email=208225003+lolllllou@users.noreply.github.com commit -qm "status $(date -u +%H:%M)" && git push -q ) >/dev/null 2>&1 || true
+              docker exec hermes sh -c 'pgrep -fc tajnox_engine.py' > status/engine_procs.txt 2>/dev/null || echo 0 > status/engine_procs.txt
+              date -u +%FT%TZ > status/pushed_at.txt
+              git add -A status
+              git -c user.name=lolllllou -c user.email=208225003+lolllllou@users.noreply.github.com commit -qm "status $(date -u +%H:%M)" >/dev/null 2>&1
+              ok=1; for t in 1 2 3; do git push -q >/dev/null 2>&1 && { ok=0; break; }
+                git pull -q --rebase >/dev/null 2>&1 || git fetch -q --depth 1 >/dev/null 2>&1; sleep 3; done
+              echo "status push: $([ $ok -eq 0 ] && echo ok || echo failed); engine processes: $(cat status/engine_procs.txt)" )
           }
           sleep 90; start_engine
           end=$(( $(date +%s) + RUN_MINUTES*60 )); n=0
@@ -134,7 +145,7 @@ jobs:
             sleep 300; n=$((n+1))
             docker ps --filter name=hermes --format '{{.Status}}' | grep -q Up || { echo "container stopped"; docker logs --tail 80 hermes; break; }
             start_engine >/dev/null
-            [ $((n % 6)) -eq 1 ] && push_status
+            { [ $n -eq 1 ] || [ $((n % 6)) -eq 1 ]; } && push_status
           done
           push_status
           docker logs --tail 40 hermes 2>&1 | grep -v -i -E 'token|key' || true
