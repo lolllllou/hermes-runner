@@ -135,7 +135,7 @@ jobs:
               { echo "session_file: $(sudo test -f "$GITHUB_WORKSPACE/data/telegram/hermes_user.session" && echo present || echo missing)"
                 echo "engine_dir_files: $(sudo ls "$GITHUB_WORKSPACE/data/tajnox/engine" 2>/dev/null | grep -c .)"
                 echo "start_sh_output: $(docker exec hermes sh /opt/data/tajnox/engine/start.sh 2>&1 | tail -n 3 | tr '\n' ' ' | sed -E 's/(AIza|gsk_|sk-or-|cfut_|nvapi-|ghp_)[0-9A-Za-z_-]+/[REDACTED]/g')"
-                echo "telethon: $(docker exec hermes sh -c 'cd /opt/data/tajnox/engine && python3 -c "import telethon; print(telethon.__version__)"' 2>&1 | tail -n 1)"
+                echo "telethon: $(docker exec hermes sh -c 'cd /opt/data/tajnox/engine && PYTHONPATH=/opt/data/tajnox/pylib python3 -c "import telethon; print(telethon.__version__)"' 2>&1 | tail -n 1)"
                 echo "engine_log_mtime: $(sudo stat -c %y "$GITHUB_WORKSPACE/data/tajnox/engine/engine.log" 2>/dev/null)"
               } > status/diag.txt
               date -u +%FT%TZ > status/pushed_at.txt
